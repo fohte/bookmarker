@@ -10,6 +10,6 @@ jobs:
       contents: read
       pull-requests: write
       statuses: write
-    uses: fohte/storybook-vrt-workflows/.github/workflows/vrt-approval.yml@e421864a67798d72cb0c12e48d5020ea0a8eee10 # v0.2.2
+    uses: fohte/storybook-vrt-workflows/.github/workflows/vrt-approval.yml@39639ff752f7fc8b2e2ae4be350e3e6c67435ba9 # v0.2.4
     with:
       r2-bucket: bookmarker-vrt
