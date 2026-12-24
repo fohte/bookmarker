@@ -33,13 +33,7 @@
     "neverthrow": "8.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "shadcn": "4.21.0",
-<<<<<<< before updating
-||||||| last update
-    "tailwind-merge": "3.6.0"
-=======
-    "tailwind-merge": "3.7.1"
->>>>>>> after updating
+    "shadcn": "4.21.0"
   },
   "devDependencies": {
     "@fohte/storybook-addon": "0.2.1",
