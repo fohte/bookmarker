@@ -1,10 +1,25 @@
 import { once } from 'node:events'
 
+import { HTTPException } from 'hono/http-exception'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { createApp } from '#app'
 import { startApiServer } from '#server'
+
+const { captureWithFingerprintMock } = vi.hoisted(() => ({
+  captureWithFingerprintMock:
+    vi.fn<
+      typeof import('@fohte/service-kit/observability').captureWithFingerprint
+    >(),
+}))
+
+vi.mock('@fohte/service-kit/observability', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@fohte/service-kit/observability')
+  >()),
+  captureWithFingerprint: captureWithFingerprintMock,
+}))
 
 const appOrigin = 'http://127.0.0.1:5173'
 const issuer = 'https://access.example.invalid'
@@ -58,6 +73,8 @@ afterEach(async () => {
         }),
     ),
   )
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
 })
 
 const signToken = async ({
@@ -131,6 +148,106 @@ const authenticatedHeaders = async (
 ): Promise<Record<string, string>> => ({
   'Cf-Access-Jwt-Assertion': await signToken(),
   ...extraHeaders,
+})
+
+describe('Unhandled errors', () => {
+  it('captures unexpected route errors once and returns a generic API error while logging details', async () => {
+    const error = new Error('Synthetic private exception detail.')
+    const capture = captureWithFingerprintMock
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const app = createTestApp()
+    app.get('/__test/unexpected-error', () => {
+      throw error
+    })
+
+    const response = await app.request('/__test/unexpected-error', {
+      headers: await authenticatedHeaders(),
+    })
+
+    const actual = async () => ({
+      response: await summarizeResponse(response),
+      captured: capture.mock.calls.map(
+        ([capturedError, fingerprint, context]) => ({
+          sameError: capturedError === error,
+          message:
+            capturedError instanceof Error
+              ? capturedError.message
+              : String(capturedError),
+          fingerprint,
+          context,
+        }),
+      ),
+      logged: log.mock.calls.map(([loggedError]) => ({
+        sameError: loggedError === error,
+        message:
+          loggedError instanceof Error
+            ? loggedError.message
+            : String(loggedError),
+      })),
+    })
+    const expected = {
+      response: {
+        status: 500,
+        body: {
+          error: {
+            code: 'internal_server_error',
+            message: 'Internal server error.',
+          },
+        },
+      },
+      captured: [
+        {
+          sameError: true,
+          message: 'Synthetic private exception detail.',
+          fingerprint: ['api.unhandled-error', '{{ default }}'],
+          context: {
+            extras: {
+              method: 'GET',
+              path: '/__test/unexpected-error',
+            },
+          },
+        },
+      ],
+      logged: [
+        {
+          sameError: true,
+          message: 'Synthetic private exception detail.',
+        },
+      ],
+    }
+    expect(await actual()).toEqual(expected)
+  })
+
+  it('keeps HTTPException responses and does not capture or log them', async () => {
+    const capture = captureWithFingerprintMock
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const app = createTestApp()
+    app.use('/__test/http-exception', async (context, next) => {
+      context.header('X-Test-Middleware', 'preserved')
+      await next()
+    })
+    app.get('/__test/http-exception', () => {
+      throw new HTTPException(418, { message: 'Intentional response.' })
+    })
+
+    const response = await app.request('/__test/http-exception', {
+      headers: await authenticatedHeaders(),
+    })
+
+    const actual = async () => ({
+      response: await summarizeResponse(response),
+      middlewareHeader: response.headers.get('X-Test-Middleware'),
+      captured: capture.mock.calls,
+      logged: log.mock.calls,
+    })
+    const expected = {
+      response: { status: 418, body: 'Intentional response.' },
+      middlewareHeader: 'preserved',
+      captured: [],
+      logged: [],
+    }
+    expect(await actual()).toEqual(expected)
+  })
 })
 
 describe('Access JWT middleware', () => {

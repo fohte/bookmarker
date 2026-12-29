@@ -1,5 +1,7 @@
+import { captureWithFingerprint } from '@fohte/service-kit/observability'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { HTTPException } from 'hono/http-exception'
 
 import { createDestinationRegistry } from '#destinations/registry'
 import {
@@ -28,6 +30,23 @@ export const createApp = ({
 }: CreateAppOptions = {}) => {
   const app = new Hono()
   const configuration = createAccessConfiguration(env, jwks)
+
+  app.onError((error, context) => {
+    if (error instanceof HTTPException) {
+      const response = error.getResponse()
+      return context.newResponse(response.body, response)
+    }
+
+    console.error(error)
+    captureWithFingerprint(error, ['api.unhandled-error', '{{ default }}'], {
+      extras: { method: context.req.method, path: context.req.path },
+    })
+
+    return respondWithApiError(context, 500, {
+      code: 'internal_server_error',
+      message: 'Internal server error.',
+    })
+  })
 
   app.use(
     '*',

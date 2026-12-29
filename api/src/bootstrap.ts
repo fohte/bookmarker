@@ -7,4 +7,7 @@
 // `http.Server` is never patched.
 import { initObservabilityIfConfigured } from '@fohte/service-kit/observability'
 
-initObservabilityIfConfigured(process.env)
+initObservabilityIfConfigured(process.env, {
+  // Breadcrumbs can carry fetched URLs to Sentry across requests, so keep them disabled.
+  sentryOptions: { maxBreadcrumbs: 0 },
+})
