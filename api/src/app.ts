@@ -32,7 +32,10 @@ export const createApp = ({
   const configuration = createAccessConfiguration(env, jwks)
 
   app.onError((error, context) => {
-    if (error instanceof HTTPException) return error.getResponse()
+    if (error instanceof HTTPException) {
+      const response = error.getResponse()
+      return context.newResponse(response.body, response)
+    }
 
     console.error(error)
     captureWithFingerprint(error, ['api.unhandled-error', '{{ default }}'], {

@@ -7,4 +7,6 @@
 // `http.Server` is never patched.
 import { initObservabilityIfConfigured } from '@fohte/service-kit/observability'
 
-initObservabilityIfConfigured(process.env)
+initObservabilityIfConfigured(process.env, {
+  sentryOptions: { maxBreadcrumbs: 0 },
+})

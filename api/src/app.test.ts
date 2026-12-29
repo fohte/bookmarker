@@ -222,6 +222,10 @@ describe('Unhandled errors', () => {
     const capture = captureWithFingerprintMock
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const app = createTestApp()
+    app.use('/__test/http-exception', async (context, next) => {
+      context.header('X-Test-Middleware', 'preserved')
+      await next()
+    })
     app.get('/__test/http-exception', () => {
       throw new HTTPException(418, { message: 'Intentional response.' })
     })
@@ -232,11 +236,13 @@ describe('Unhandled errors', () => {
 
     const actual = async () => ({
       response: await summarizeResponse(response),
+      middlewareHeader: response.headers.get('X-Test-Middleware'),
       captured: capture.mock.calls,
       logged: log.mock.calls,
     })
     const expected = {
       response: { status: 418, body: 'Intentional response.' },
+      middlewareHeader: 'preserved',
       captured: [],
       logged: [],
     }
