@@ -8,5 +8,6 @@
 import { initObservabilityIfConfigured } from '@fohte/service-kit/observability'
 
 initObservabilityIfConfigured(process.env, {
+  // Breadcrumbs span requests, so fetched URLs can be attached to unrelated errors.
   sentryOptions: { maxBreadcrumbs: 0 },
 })
