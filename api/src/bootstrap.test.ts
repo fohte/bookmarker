@@ -16,9 +16,14 @@ describe('bootstrap', () => {
     await import('#bootstrap')
 
     const actual = initObservabilityIfConfiguredMock.mock.calls.map(
-      ([, options]) => options,
+      ([env, options]) => ({ isProcessEnv: env === process.env, options }),
     )
-    const expected = [{ sentryOptions: { maxBreadcrumbs: 0 } }]
+    const expected = [
+      {
+        isProcessEnv: true,
+        options: { sentryOptions: { maxBreadcrumbs: 0 } },
+      },
+    ]
 
     expect(actual).toEqual(expected)
   })
